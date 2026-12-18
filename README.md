@@ -7,7 +7,7 @@ Benign vs. malignant classification on **BreaKHis** with ImageNet-pretrained CNN
 3. Do validation-tuned sensitivity targets hold on new patients?
 4. Is disagreement across perturbed views a useful abstention signal?
 
-> **Status: preliminary.** All numbers below come from one full run (seed 42, 5 patient-grouped folds, 2 architectures, 4 augmentations = 40 trained models). They are within-dataset results on a single-lab dataset. Read [Limitations](#limitations) before citing anything.
+> **Status: preliminary.** All numbers below come from one full run (seed 42, 5 patient-grouped folds, 2 architectures, 4 augmentations = 40 trained models). They are within-dataset results on a single-lab dataset. Read [Limitations](#limitations) before citing anything. Planned extensions are listed under [Roadmap](#roadmap).
 
 ---
 
@@ -32,21 +32,30 @@ HED jitter, Reinhard colour transfer, conformal risk control, test-time augmenta
 
 Patient keys are built as `<id>|<subtype>`. Parsing ids alone yields 81 patients because one id (`14-13412`) is shared by two subtypes; adding the subtype recovers the documented 82 and can only split a colliding id, never leak a patient. The notebook prints the patient count and any collisions.
 
-## Repository contents
+## Repository layout
 
-| File | Description |
-|---|---|
-| `notebooks/breakhis-v3-robustness-crc-abstention.ipynb` | Main notebook (training, shift benchmark, bootstrap, threshold analysis, abstention, plots) |
-| `notebooks/breakhis-v3-run.ipynb` | Executed copy with the outputs reported below |
-| `notebooks/breast-cancer-detection-breakhis-run-1.ipynb`, `…-run-2.ipynb` | Earlier iterations, superseded; kept for reference. Their image-level / single-split conclusions should not be compared with v3 |
-| `results/` | CSV outputs from the v3 run (see [Outputs](#outputs)) |
-| `figures/` | PNGs produced by the notebook (copy them here) |
+```
+.
+├── notebooks/
+│   └── breakhis-v3-run.ipynb      # main notebook, executed; outputs match the results below
+├── results/                       # CSV outputs of the v3 run
+├── figures/                       # PNG figures of the v3 run
+├── legacy/                        # earlier iterations (superseded, kept for reference)
+│   ├── notebooks/
+│   └── results/
+│       ├── run1_image_level/      # image-level split: leaks patients, numbers inflated
+│       └── run2_fold0_only/       # single patient fold, no repeated CV
+├── LICENSE
+└── README.md
+```
+
+**The `legacy/` results are not comparable with the v3 results.** Run 1 used an image-level split, so its ~0.96 accuracy is inflated by patient leakage; run 2 evaluated a single fold only. They are kept to document how the protocol evolved.
 
 ## Method overview
 
 - **Splits:** patient-grouped, class-stratified 5-fold (`StratifiedGroupKFold`). Test folds hold 16–17 patients each; inside each training portion, about 20 % of patients (12–13) form a validation set used only for early stopping, temperature scaling and threshold tuning. Test patients are never seen during training or model selection (asserted in code).
 - **Models (run):** DenseNet121, EfficientNet-B0. The config also supports ResNet50, ResNeXt50, MobileNetV2, VGG16, AlexNet, ConvNeXt-Tiny and ShuffleNetV2, but **these were not run in v3**. ImageNet weights, new 2-class head, full fine-tuning.
-- **Training:** AdamW (backbone 5e-5, head 5e-4, weight decay 1e-2), cosine schedule, label smoothing 0.1, class-weighted loss, mixed precision, ≤ 12 epochs with early stopping (patience 3) on validation AUC. Images are squashed to 224×224 and cached as a uint8 tensor; all augmentation and shift operations run on the GPU.
+- **Training:** AdamW (backbone 5e-5, head 5e-4, weight decay 1e-2), cosine schedule, label smoothing 0.1, class-weighted loss, mixed precision, ≤ 12 epochs with early stopping (patience 3) on validation AUC. Images are resized to 224×224 without preserving aspect ratio and cached as a uint8 tensor; all augmentation and shift operations run on the GPU.
 - **Augmentation tiers:**
   - `geom`: random flips + rotation ±30° (control)
   - `jitter`: `geom` + ColorJitter (brightness/contrast/saturation 0.3, hue 0.1)
@@ -56,7 +65,7 @@ Patient keys are built as `<id>|<subtype>`. Parsing ids alone yields 81 patients
 - **Test-time shift benchmark (same shifted test images for every model):**
   - **HED:** per-image scale/offset of haematoxylin/eosin/DAB concentrations, severities 0–0.4 (reference 0.3)
   - **ColorJitter:** brightness/contrast/saturation shift, severities 0–0.4 (reference 0.3)
-  - **Reinhard** (*independent family, never used in training*): lαβ statistics interpolated toward those of a random *other* image; 0 = unchanged, 1 = full transfer (reference 1.0)
+  - **Reinhard** (*independent family, never used in training*): lαβ statistics interpolated toward those of a random *other* training image; 0 = unchanged, 1 = full transfer (reference 1.0)
 - **Statistics:** predictions pooled across folds; patients resampled with replacement (500 resamples) for 95 % CIs on paired AUC / balanced-accuracy differences; Kendall τ between folds' rankings.
 - **Threshold analysis:** for target miss rate α, three ways of choosing the threshold, all scored by the *mean per-patient miss rate on held-out malignant patients*: validation-tuned; naive pooled out-of-fold quantile; and **patient-level conformal risk control** (Angelopoulos et al., 2022), leave-one-patient-out on pooled out-of-fold predictions.
 - **Abstention:** uncertainty from max-softmax (MSP) vs. spread/entropy over K = 6 HED-perturbed views (σ = 0.15) vs. a dihedral-TTA control, on clean and shifted inputs. The base prediction is always the single clean view, so only the ranking quality of the uncertainty score differs.
@@ -65,7 +74,7 @@ Patient keys are built as `<id>|<subtype>`. Parsing ids alone yields 81 patients
 
 ## Running on Kaggle
 
-1. Create a notebook and upload `breakhis-v3-robustness-crc-abstention.ipynb`.
+1. Create a notebook and import `notebooks/breakhis-v3-run.ipynb` (running it overwrites the saved outputs).
 2. **Add Input**: attach BreaKHis (`ambarish/breakhis`).
 3. Session options: GPU, **Internet On** (needed once to download pretrained weights).
 4. Set `CFG["QUICK_TEST"] = True` for a short smoke test, then set it back to `False`.
@@ -75,13 +84,13 @@ Key settings are in the config cell (`CFG`): `MODELS`, `AUGS`, `SEEDS`, `FOLDS_T
 
 **Runtime:** per-run times in the log were roughly 2–8 min (EfficientNet-B0 at the low end, DenseNet121 at the high end) including post-hoc shift and abstention evaluation, so the default 40-run grid is on the order of 3–4 hours. Image caching takes about 3 minutes. These are estimates from the logs, not a separate benchmark.
 
-**Resuming / splitting across sessions:** every finished run is pickled to `/kaggle/working/runs/` and skipped on re-run (`RESUME=True`). Run subsets of folds (e.g. `FOLDS_TO_RUN=[0,1]` then `[2,3,4]`), carrying the `runs/` folder between sessions as a Kaggle dataset. All analysis sections (9 onward) need only the pickles, not a GPU.
+**Resuming / splitting across sessions:** every finished run is pickled to `/kaggle/working/runs/` and skipped on re-run (`RESUME=True`). Run subsets of folds (e.g. `FOLDS_TO_RUN=[0,1]` then `[2,3,4]`), carrying the `runs/` folder between sessions as a Kaggle dataset. All analysis sections (9 onward) need only the pickles, not a GPU. The pickles are not stored in this repository.
 
 **Optional external set:** set `CFG["EXTERNAL_DIR"]` to a folder with `benign/` and `malignant/` subfolders to evaluate every model on it. Without it, no cross-site claim can be made (the notebook prints this warning).
 
 ## Outputs
 
-Written to `/kaggle/working`:
+Written to `/kaggle/working` (copies of the v3 run are in `results/` and `figures/`):
 
 - `results_per_run.csv`, `shift_curves.csv`, `bootstrap_paired_differences.csv`, `bootstrap_absolute.csv`
 - `threshold_transfer.csv`, `abstention_per_run.csv`, `adversarial_sanity.csv` (and `external_eval.csv` if an external set is configured)
@@ -92,7 +101,7 @@ Written to `/kaggle/working`:
 
 ### Main performance
 
-Mean ± sd over the 5 test folds (16–17 patients each). The sd is across folds, not a confidence interval.
+Mean ± sd over the 5 test folds (16–17 patients each). The sd is across folds, not a confidence interval. All metrics are computed per image.
 
 | Model | Aug | Accuracy | AUC | Recall | Specificity | F1 |
 |---|---|---|---|---|---|---|
@@ -112,7 +121,9 @@ The ensemble does **not** beat the best single model (DenseNet121 + `jitter`).
 
 Mean Kendall τ between folds' rankings of the 8 configurations is **0.43** (range 0.14–0.64, 10 fold pairs). Per-configuration fold AUCs span wide ranges (e.g. EfficientNet-B0 + `geom`: 0.78–0.98; DenseNet121 + `jitter`: 0.88–0.98), comparable to or larger than most gaps between configurations.
 
-The variation is driven largely by **patient difficulty**: folds 0 and 2 give AUC of roughly 0.94–0.99 for every configuration, whereas folds 1 and 3 give roughly 0.78–0.90, with specificity dropping to 0.61–0.77. A single split can easily crown the wrong model. See `figures/ranking_stability.png`.
+The variation is driven largely by **patient difficulty**: folds 0 and 2 give AUC of roughly 0.94–0.99 for every configuration, whereas folds 1 and 3 give roughly 0.78–0.90, with specificity dropping to 0.61–0.77. A single split can easily crown the wrong model.
+
+![AUC rank of each configuration in each fold](figures/ranking_stability.png)
 
 ### 2. Stain robustness is augmentation-family-specific
 
@@ -129,7 +140,7 @@ AUC drop (clean minus shifted; **lower is better**) at the reference severity, m
 | EfficientNet-B0 | hed | 0.089 | 0.054 | 0.196 |
 | EfficientNet-B0 | both | **0.084** | 0.012 | **0.148** |
 
-Paired AUC differences, 95 % patient-clustered bootstrap CI (unadjusted for multiple comparisons; DenseNet121 / EfficientNet-B0). The full set of 48 comparisons is in `bootstrap_paired_differences.csv`.
+Paired AUC differences, 95 % patient-clustered bootstrap CI (unadjusted for multiple comparisons; DenseNet121 / EfficientNet-B0). The full set of 48 comparisons is in `results/bootstrap_paired_differences.csv`.
 
 | Scenario | Comparison | DenseNet121 | EfficientNet-B0 |
 |---|---|---|---|
@@ -149,7 +160,9 @@ In short:
 - Even `both` loses 0.12–0.15 AUC under full Reinhard transfer, so absolute robustness remains poor.
 - **The best clean-data configuration (`jitter`) is no more stain-robust than `geom`.** Selecting a model by clean AUC alone would pick a stain-fragile one.
 
-See `figures/transfer_matrix.png` and `figures/shift_curves.png`.
+![AUC drop by training augmentation and shift family](figures/transfer_matrix.png)
+
+![AUC as a function of shift severity](figures/shift_curves.png)
 
 ### 3. Validation-tuned thresholds under-deliver; conformal control is conservative
 
@@ -167,7 +180,7 @@ Realised mean per-patient miss rate (FNR) on held-out malignant patients vs. the
 - The **naive pooled** threshold is close to nominal with better specificity. Much of the validation-tuning failure therefore comes from the small validation set (about 12 patients), not from the absence of a conformal procedure. CRC's added value is the guarantee and its measured cost.
 - Temperature scaling did not help: it lowered ECE in only 28 % of the 40 runs (mean ΔECE +0.010), most clearly worsening EfficientNet-B0 (about +0.016 to +0.020). Raw ECE is already small (0.045–0.053), partly because of label smoothing.
 
-See `figures/threshold_transfer.png`.
+![Realised miss rate and specificity vs. target α](figures/threshold_transfer.png)
 
 ### 4. Stain-perturbation disagreement as an abstention signal
 
@@ -185,7 +198,7 @@ Area under the risk–coverage curve (AURC, **lower is better**), mean over all 
 - The HED 0.3 result is partly circular (the abstention views and that shift are both HED perturbations). The Reinhard 1.0 result is the independent evidence, but Reinhard 1.0 is also the most extreme and most confounded shift.
 - Practical effect is small: accuracy at 90 % coverage is nearly identical across scores (e.g. 0.671 for MSP vs 0.673 for TTA-HED std under Reinhard 1.0), and error-detection AUROC under shift is only 0.58–0.70.
 
-See `figures/abstention_curves.png`.
+![Risk–coverage curves for each uncertainty score](figures/abstention_curves.png)
 
 ### 5. Ensemble
 
@@ -203,16 +216,29 @@ Undefended CNNs collapse under PGD, as already documented for computational path
 
 ## Limitations
 
-- **One seed, two architectures.** Fold-to-fold sd is large (AUC sd 0.05–0.08). Rankings and effect sizes need more seeds (`SEEDS=[42,43,44]`) and more architectures before general claims.
-- **No external site.** BreaKHis comes from one laboratory. All shifts are synthetic or within-dataset; no cross-site claim is supported. An external set (e.g. BACH, BreCaHAD) is the most valuable missing piece.
+- **One seed, two architectures.** Fold-to-fold sd is large (AUC sd 0.05–0.08). Rankings and effect sizes need more seeds and more architectures before general claims.
+- **No external site.** BreaKHis comes from one laboratory. All shifts are synthetic or within-dataset; no cross-site claim is supported.
 - **The Reinhard shift is confounded and extreme.** Matching global lαβ statistics to a random other image also changes tissue composition (e.g. amount of white background), not only stain. Level 1.0 is harsher than real stain variation; level 0.5 is more plausible.
 - **Training HED strength is probably low.** Across-patient variation in mean stain concentrations is equivalent to uniform levels of about 0.6–1.8 (a proxy that also includes tissue content), while training used σ = 0.1. A sweep over σ may change the `hed` and `both` conclusions.
+- **Image-level metrics.** Splits are patient-level, but reported metrics are computed per image, so patients with many images weigh more. Patient-level aggregated metrics are not yet reported.
 - **Multiple comparisons.** 48 paired CIs are reported without correction. Treat a few pre-specified comparisons as primary and the rest as exploratory.
 - **CRC approximations.** Calibration uses out-of-fold predictions from different fold models (a cross-conformal approximation to exchangeability), the guarantee is marginal over patients, and only one seed's pooled predictions are used.
 - **Abstention gains are modest** at practical coverage levels and were not tested with a paired bootstrap. The HED-shift abstention result is partly circular (see above).
 - **Small, heterogeneous test folds.** About 16 test patients per fold, and fold difficulty varies widely (folds 1 and 3 are much harder than 0 and 2), so any single fold strongly affects means.
-- **Pooled magnifications, 224×224 squashing, binary task only.** Magnification-wise and 8-class results are not produced by this code.
+- **Pooled magnifications, 224×224 resizing, binary task only.** Magnification-wise and 8-class results are not produced by this code.
 - This is research code, not a clinical tool.
+
+## Roadmap
+
+Planned extensions, in order. None requires data beyond BreaKHis except the optional last item, which uses public datasets only.
+
+- [ ] Patient-level aggregated metrics; pre-specified primary comparisons with multiple-comparison correction
+- [ ] Repeated cross-validation (seeds 42, 43, 44)
+- [ ] HED σ sweep (0.05, 0.1, 0.2, 0.4)
+- [ ] Test-time stain normalisation (Macenko) as a baseline
+- [ ] Leave-one-magnification-out evaluation as a real, non-synthetic within-dataset shift
+- [ ] Frozen pathology foundation-model features with a linear probe, through the same benchmark
+- [ ] *(Optional)* Evaluation on a public external set (e.g. BACH, BreCaHAD)
 
 ## References
 
@@ -228,3 +254,6 @@ Undefended CNNs collapse under PGD, as already documented for computational path
 
 Nandini Nautiyal, Anika Jalan, Aindrila Kundu. Department of Computer Science, Netaji Subhas University of Technology, Delhi. Thanks to the creators of BreaKHis (P&D Laboratory, Paraná, Brazil).
 
+## License
+
+[MIT](LICENSE)
