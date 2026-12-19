@@ -7,6 +7,8 @@ Benign vs. malignant classification on **BreaKHis** with ImageNet-pretrained CNN
 3. Do validation-tuned sensitivity targets hold on new patients?
 4. Is disagreement across perturbed views a useful abstention signal?
 
+> **Update (2026-12-19):** a repeated-CV run (v4: 3 seeds, 120 models) and a pre-specified confirmatory test have been completed; see [`RESEARCH_LOG.md`](RESEARCH_LOG.md) and the paper in [`paper/`](paper/). The tables below are still the v3 (seed 42) results.
+>
 > **Status: preliminary.** All numbers below come from one full run (seed 42, 5 patient-grouped folds, 2 architectures, 4 augmentations = 40 trained models). They are within-dataset results on a single-lab dataset. Read [Limitations](#limitations) before citing anything. Planned extensions are listed under [Roadmap](#roadmap).
 
 ---
@@ -43,13 +45,13 @@ Patient keys are built as `<id>|<subtype>`. Parsing ids alone yields 81 patients
 ├── legacy/                        # earlier iterations (superseded, kept for reference)
 │   ├── notebooks/
 │   └── results/
-│       ├── run1_image_level/      # image-level split: leaks patients, numbers inflated
+│       ├── run1_single_split/     # one patient-grouped split, 13 test patients
 │       └── run2_fold0_only/       # single patient fold, no repeated CV
 ├── LICENSE
 └── README.md
 ```
 
-**The `legacy/` results are not comparable with the v3 results.** Run 1 used an image-level split, so its ~0.96 accuracy is inflated by patient leakage; run 2 evaluated a single fold only. They are kept to document how the protocol evolved.
+**The `legacy/` results are not comparable with the v3 results.** Both runs used patient-grouped splits, but each evaluated a single small test split: run 1 a single 13-patient split (accuracy up to ~0.96), run 2 fold 0 only (16 patients). Their high numbers reflect easy test patients, not leakage; fold AUC in v4 ranges from 0.83 to 0.98 depending on which patients are tested. They are kept to document how the protocol evolved (details in `RESEARCH_LOG.md`).
 
 ## Method overview
 
