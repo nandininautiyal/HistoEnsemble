@@ -9,7 +9,8 @@ import numpy as np, pandas as pd
 from scipy.stats import rankdata
 
 # ---------------- settings ----------------
-RUN_GLOBS = ["/kaggle/working/runs/*.pkl", "/kaggle/input/**/*.pkl", "runs/*.pkl"]
+RUN_GLOBS = ["/kaggle/working/runs/v4_*.pkl", "/kaggle/input/**/v4_*.pkl", "runs/v4_*.pkl"]   # v4 runs only
+USE_SEEDS = [43, 44]          # [43, 44] = CONFIRMATORY (primary comparisons were fixed before these ran); [42, 43, 44] = all
 OUT = "/kaggle/working" if os.path.exists("/kaggle/working") else "."
 B = 2000                       # bootstrap resamples (2000 gives p-value resolution of 0.001)
 BOOT_SEED = 0
@@ -40,6 +41,7 @@ for path in sorted({p for g in RUN_GLOBS for p in glob.glob(g, recursive=True)})
 print(f"loaded {len(RUNS)} runs")
 assert RUNS, "No run pickles found - attach the runs/ folder (Kaggle dataset) or fix RUN_GLOBS."
 
+RUNS = {k: v for k, v in RUNS.items() if k[0] in USE_SEEDS}
 SEEDS = sorted({k[0] for k in RUNS}); MODELS = sorted({k[2] for k in RUNS}); AUGS = sorted({k[3] for k in RUNS})
 FOLDS = {s: sorted({k[1] for k in RUNS if k[0] == s}) for s in SEEDS}
 # keep only (seed, model, aug) combinations that have every fold of that seed
@@ -135,7 +137,8 @@ for m, a in itertools.product(MODELS, AUGS):
         row["patient_Spec"] = np.mean([spec(YP, PDATA[k][s]) for s in SEEDS])
         rows.append(row)
 absolute = pd.DataFrame(rows)
-absolute.to_csv(f"{OUT}/patient_level_metrics.csv", index=False)
+TAG = "seeds" + "-".join(map(str, SEEDS))
+absolute.to_csv(f"{OUT}/patient_level_metrics_{TAG}.csv", index=False)
 
 # ---------- table 2: all paired differences with p-values and corrections ----------
 rows = []
@@ -156,7 +159,7 @@ pm = diffs.Primary.values
 diffs.loc[pm, "p_holm_primary"] = holm(diffs.loc[pm, "p_boot"].values)
 diffs["q_bh_all"] = np.nan                                   # BH within each (level, metric) family
 for (lv, mt), g in diffs.groupby(["Level", "Metric"]): diffs.loc[g.index, "q_bh_all"] = bh(g.p_boot.values)
-diffs.to_csv(f"{OUT}/paired_differences_corrected.csv", index=False)
+diffs.to_csv(f"{OUT}/paired_differences_corrected_{TAG}.csv", index=False)
 
 # ---------- print ----------
 pd.set_option("display.width", 220, "display.max_rows", 200)
@@ -169,4 +172,4 @@ print(sec[["Model", "Scenario", "Comparison", "Diff", "CI_lo", "CI_hi", "p_boot"
 print("\n=== Clean performance: image vs patient level ===")
 print(absolute[absolute.Scenario == "clean"][["Model", "Aug", "image_AUC", "patient_AUC", "patient_AUC_lo", "patient_AUC_hi",
                                               "image_BalAcc", "patient_BalAcc", "patient_Sens", "patient_Spec"]].round(3).to_string(index=False))
-print(f"\nSaved: {OUT}/patient_level_metrics.csv, {OUT}/paired_differences_corrected.csv")
+print(f"\nSaved: {OUT}/patient_level_metrics_{TAG}.csv, {OUT}/paired_differences_corrected_{TAG}.csv")

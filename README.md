@@ -7,7 +7,7 @@ Benign vs. malignant classification on **BreaKHis** with ImageNet-pretrained CNN
 3. Do validation-tuned sensitivity targets hold on new patients?
 4. Is disagreement across perturbed views a useful abstention signal?
 
-> **Status.** Main results come from the v4 run: 3 seeds × 5 patient-grouped folds × 2 architectures × 4 augmentations = **120 trained models**. Four primary comparisons were fixed after an exploratory seed and committed (`4c884a6`) before two confirmatory seeds were run. All results are within one single-laboratory dataset; read [Limitations](#limitations) before citing anything. The full history, including errors found and corrected, is in [`RESEARCH_LOG.md`](RESEARCH_LOG.md). The paper is in [`paper/`](paper/).
+> **Status.** Main results come from the v4 run: 3 seeds × 5 patient-grouped folds × 2 architectures × 4 augmentations = **120 trained models**. Four primary comparisons were fixed after an exploratory seed and committed (`4c884a6`) before two confirmatory seeds were run. All results are within one single-laboratory dataset; read [Limitations](#limitations) before citing anything. The full history, including errors found and corrected, is in [`research_log.md`](research_log.md).
 
 ---
 
@@ -38,22 +38,22 @@ Patient keys are built as `<id>|<subtype>`. Parsing ids alone yields 81 patients
 ```
 .
 ├── notebooks/
-│   ├── breakhis-v4.ipynb          # main notebook (v4), clean, to run
-│   ├── breakhis-v4-run.ipynb      # v4, executed: the outputs reported below
+│   ├── breakhis-v4.ipynb          # main notebook (v4)
 │   └── breakhis-v3-run.ipynb      # v3, executed (seed 42 only)
 ├── analysis/
 │   └── step2_patient_level_and_multiplicity.py   # patient-level metrics, pre-specified primary tests, Holm/BH
 ├── results/
-│   ├── v4/                        # v4 CSVs + confirmatory outputs (seeds 43–44)
-│   └── v3/                        # v3 CSVs (seed 42)
-├── figures/                       # v3 figures (v4 figures are in paper/images/)
-├── paper/                         # main.tex (IEEE format) + images/
+│   ├── v4/                        # v4 CSVs (3 seeds): the results reported below
+│   └── *.csv                      # v3 CSVs (seed 42) and step-2 outputs
+├── figures/
+│   ├── v4/                        # v4 figures used below
+│   └── *.png                      # v3 figures (seed 42)
 ├── legacy/                        # runs 1 and 2 (superseded)
 │   ├── notebooks/
 │   └── results/
 │       ├── run1_single_split/     # one patient-grouped split, 13 test patients
 │       └── run2_fold0_only/       # fold 0 of 5 only, 16 test patients
-├── RESEARCH_LOG.md
+├── research_log.md
 ├── LICENSE
 └── README.md
 ```
@@ -97,7 +97,7 @@ The `legacy/` runs used patient-grouped splits but evaluated a single small test
 
 **Confirmatory analysis:** in a CPU notebook with the v4 run pickles attached, run `analysis/step2_patient_level_and_multiplicity.py` (`USE_SEEDS = [43, 44]` by default; `[42, 43, 44]` for all seeds).
 
-> **Known issue:** the v4 notebook also computes per-patient shifts (`HED_pt`, `ColorJitter_pt`, `Reinhard_pt`). Their random draws are reused across folds and seeds, so those outputs are unreliable and must be ignored. See `RESEARCH_LOG.md`.
+> **Known issue:** the v4 notebook also computes per-patient shifts (`HED_pt`, `ColorJitter_pt`, `Reinhard_pt`). Their random draws are reused across folds and seeds, so those outputs are unreliable and must be ignored. See [`research_log.md`](research_log.md).
 
 ## Results (v4: 3 seeds × 5 folds)
 
@@ -123,7 +123,7 @@ At patient level (seeds 43–44), clean AUC is 0.942–0.977, with wide interval
 
 Mean Kendall τ = **0.13** (range −0.71 to 0.86, 105 fold pairs); by seed 0.47 (42), −0.01 (43), −0.06 (44). Six of eight configurations rank first in at least one fold, and every configuration ranks last in at least one. Mean fold AUC ranges from 0.83 to 0.98 depending on which patients are tested. Averaged per seed, DenseNet121 + jitter ranks first in two seeds and second in the third.
 
-![AUC rank of each configuration in each of the 15 folds](paper/images/ranking_stability.png)
+![AUC rank of each configuration in each of the 15 folds](figures/v4/ranking_stability.png)
 
 ### 2. Stain robustness is augmentation-family-specific
 
@@ -158,7 +158,7 @@ In short:
 - Even `both` loses 0.12–0.16 AUC under full Reinhard transfer, so absolute robustness remains limited.
 - **Selecting a model by clean AUC alone picks the stain-fragile `jitter`.**
 
-![Test AUC vs shift severity](paper/images/shift_curves.png)
+![Test AUC vs shift severity](figures/v4/shift_curves.png)
 
 ### 3. Validation-tuned thresholds under-deliver; conformal control is conservative
 
@@ -173,7 +173,7 @@ Realised mean per-patient miss rate on held-out malignant patients vs target α 
 
 The naive pooled quantile is close to nominal, so most of the validation-tuning failure comes from the small validation set (~12 patients). Temperature scaling lowered ECE in only 34 % of the 120 runs (mean change +0.015).
 
-![Threshold transfer for the ensemble](paper/images/threshold_transfer.png)
+![Threshold transfer for the ensemble](figures/v4/threshold_transfer.png)
 
 ### 4. Stain-perturbation disagreement as an abstention signal
 

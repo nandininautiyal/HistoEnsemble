@@ -11,7 +11,7 @@ A dated record of every run, the decision it led to, and every error found and c
 
 - **Main result (v4):** 3 seeds × 5 patient-grouped folds × 2 architectures × 4 augmentations = 120 trained models.
 - **Confirmatory test passed for 6 of 8 pre-specified comparisons** (seeds 43–44, Holm-corrected). HED training protects against HED shift and transfers to the unseen Reinhard shift; combined augmentation beats the best clean model under Reinhard shift. The clean-data cost of robustness was **not** confirmed.
-- **Paper:** `paper/main.tex` (IEEE conference format), updated to v4.
+- **Paper:** IEEE conference-format manuscript updated to v4 (kept outside the repository).
 - **Known open issue:** the per-patient shift variant in v4 is flawed (see [Errors and corrections](#errors-and-corrections)); its results are excluded from the paper.
 
 ---
@@ -75,7 +75,7 @@ A dated record of every run, the decision it led to, and every error found and c
 
 ## v3 — hypothesis-driven 5-fold study (2026-10-25 to 2026-11-16)
 
-**Notebook:** `notebooks/breakhis-v3-run.ipynb` · **Results:** `results/`, `figures/`
+**Notebook:** `notebooks/breakhis-v3-run.ipynb` · **Results:** `results/*.csv`, `figures/*.png`
 
 **Setup**
 - Patient key = id + subtype (recovers the documented 82 patients).
@@ -122,7 +122,7 @@ All other comparisons are exploratory (Benjamini–Hochberg q-values). Patient-l
 
 ## v4 — repeated cross-validation (2026-12-18 to 2026-12-19)
 
-**Notebook:** `notebooks/breakhis-v4-run.ipynb` · **Results:** `results/v4/`
+**Notebook:** `notebooks/breakhis-v4.ipynb` · **Results:** `results/v4/`, `figures/v4/`
 
 **Changes from v3**
 - Seeds 42, 43, 44 (three different patient-to-fold assignments; 15 test folds, 120 runs). Seed 42 was re-run so all runs share the same code.
@@ -157,9 +157,9 @@ At patient level (secondary), P2 and P3 hold for both architectures, P1 for Dens
 
 ## Paper (2026-12-19)
 
-`paper/main.tex` (IEEE conference template) updated from the v3 draft to v4:
+The IEEE-format manuscript was updated from the v3 draft to v4:
 - 120 models, 15 folds; exploratory–confirmatory design section; confirmatory table; patient-level table.
-- Figures regenerated from the v4 CSVs (`paper/images/`): ranking stability (15 folds), shift curves (per-image shifts only), threshold transfer (ensemble). `abstention_curves.png` taken from the v4 notebook output.
+- Figures regenerated from the v4 CSVs (`figures/v4/`): ranking stability (15 folds), shift curves (per-image shifts only), threshold transfer (ensemble). `abstention_curves.png` taken from the v4 notebook output.
 - Transfer-matrix figure dropped (it duplicated the AUC-drop table).
 - Four references added: Varma & Simon 2006, Bouthillier et al. 2021, Holm 1979, Benjamini & Hochberg 1995.
 
@@ -209,11 +209,10 @@ At patient level (secondary), P2 and P3 hold for both architectures, P1 for Dens
 
 | Path | Contents |
 |---|---|
-| `notebooks/breakhis-v4-run.ipynb` | Main notebook (v4), executed |
+| `notebooks/breakhis-v4.ipynb` | Main notebook (v4) |
 | `notebooks/breakhis-v3-run.ipynb` | v3 notebook, executed (seed 42) |
 | `analysis/step2_patient_level_and_multiplicity.py` | Patient-level metrics; pre-specified primary comparisons; Holm/BH |
-| `results/v4/` | v4 CSVs + confirmatory analysis outputs |
-| `results/v3/`, `figures/` | v3 CSVs and figures |
-| `paper/` | `main.tex` and `images/` |
+| `results/v4/`, `figures/v4/` | v4 CSVs and figures |
+| `results/*.csv`, `figures/*.png` | v3 CSVs and figures; step-2 outputs on seed 42 |
 | `legacy/` | Runs 1 and 2 (superseded) |
 | Kaggle datasets `breakhis-v3-runs`, `breakhis-v4-runs` | Per-run prediction pickles (not in git) |
